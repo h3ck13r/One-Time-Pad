@@ -10,11 +10,13 @@
 
 #define BLUE "\e[0;34m"
 #define RED "\e[0;31m"
+#define YELLOW "\e[0;33m"
 #define RESET "\e[0m"
 
 typedef struct {
-	char* text_filename;
-	char* key_filename;
+	char* ciphertext;
+	char* plaintext;
+	char* key;
 } Filenames;
 
 typedef struct {
