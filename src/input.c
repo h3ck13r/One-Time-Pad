@@ -1,122 +1,80 @@
 #include "otp.h"
 
 /*
-	Parse arguments that are passed to a programm. Then pass
-	those args into validate_args function.
+	Parse arguments that are passed to a programm. Populate
+	filenames and flags structure with arguments.
 */
 void parse_args(int argc, char* argv[]) {
 	int opt = 0;
-	Flags* flags = (Flags*)malloc(sizeof(Flags) * 1);
-	if (flags == NULL)
-		exit(EXIT_FAILURE);
-	Filenames* filenames = (Filenames*)malloc(sizeof(Filenames) * 1);
-	if (filenames == NULL) {
-		free(flags);
-		exit(EXIT_FAILURE);
-	}
+	Flags flags = {0};
+	Filenames filenames = {0};
 	const char* optstring = "hcdkg:q:w:";
 	while ((opt = getopt(argc, argv, optstring)) != -1) {
 		switch (opt) {
 			case 'h':
 				print_help();
-				free(flags);
-				free(filenames);
 				exit(EXIT_SUCCESS);
 			case 'c':
-				// If we are not in decipher mode yet, then enter cipher mode
-				if (flags->d != 1) {
-#ifdef DEBUG
-					printf("Ciphertext option\n");
-#endif
-					flags->c = 1;
-				}
+				flags.c = 1;
 				break;
 			case 'd':
-				// If we are not in cipher mode yet, then enter decipher mode
-				if (flags->c != 1) {
-#ifdef DEBUG
-					printf("Deciphertext option\n");
-#endif
-					flags->d = 1;
-				}
+				flags.d = 1;
 				break;
 			case 'k':
-				// If we generate secret key in cipher mode
-				if (flags->c == 1 && flags->g != 1) {
-#ifdef DEBUG
-					printf("Generate key option\n");
-#endif
-					flags->k = 1;
-				}
+				flags.k = 1;
 				break;
 			case 'g':
-				// If we take secret key from file in cipher mode
-				// Or if we are in decipher mode
-				if ((flags->c == 1 && flags->k != 1) || (flags->d == 1)) {
-#ifdef DEBUG
-					printf("Secret key filename option\n");
-#endif
-					flags->g = 1;
-					filenames->key_filename = optarg;
-				}
+				flags.g = 1;
+				filenames.key = optarg;
 				break;
 			case 'q':
-				// If we are in cipher mode
-				if (flags->c == 1) {
-#ifdef DEBUG
-					printf("Plaintext filename option\n");
-#endif
-					flags->q = 1;
-					filenames->text_filename = optarg;
-				}
+				flags.q = 1;
+				filenames.plaintext = optarg;
 				break;
 			case 'w':
-				// If we are in decipher mode
-				if (flags->d == 1) {
-#ifdef DEBUG
-					printf("Ciphertext filename option\n");
-#endif
-					flags->w = 1;
-					filenames->text_filename = optarg;
-				}
+				flags.w = 1;
+				filenames.ciphertext = optarg;
 				break;
 			default:
 				print_help();
-				free(flags);
-				free(filenames);
 				exit(EXIT_FAILURE);
 		}
 	}
-	validate_args(filenames, flags);
+	validate_args(&filenames, &flags);
+	// run_otp(&filenames, &flags);
 }
 
 void validate_args(Filenames* filenames, Flags* flags) {
-	if (flags->c == 1 && (flags->k != 1 && flags->g != 1)) {
-		fprintf(stderr, "%s[!]%s Pass -k (generate secret key) or -g (secret key filaname) flag in cipher mode!\n", RED, RESET);
-		free(flags);
-		free(filenames);
-		exit(EXIT_FAILURE);
+	if (flags->c == 1) {
+		// If we are not in decipher mode yet, then enter cipher mode
+		flags->d = 0;
+		flags->w = 0;
+		// Generate key option has more priority 
+		if (flags->k == 1) flags->g = 0;
+		if (flags->c == 1 && (flags->k != 1 && flags->g != 1)) {
+			fprintf(stderr, "%s[!]%s Pass -k (generate secret key) or -g (secret key filaname) flag in cipher mode!\n", RED, RESET);
+			exit(EXIT_FAILURE);
+		} if (flags->c == 1 && flags->q != 1) {
+			fprintf(stderr, "%s[!]%s Pass -q flag (plaintext filename) in cipher mode!\n", RED, RESET);
+			exit(EXIT_FAILURE);
+		}
+	} else if (flags->d == 1) {
+		// If we are not in cipher mode yet, then enter decipher mode
+		flags->c = 0;
+		flags->k = 0;
+		flags->q = 0;
+		if (flags->d == 1 && flags->g != 1) {
+			fprintf(stderr, "%s[!]%s Pass -g flag (secret key filename) in decipher mode!\n", RED, RESET);
+			exit(EXIT_FAILURE);
+		} if (flags->d == 1 && flags->w != 1) {
+			fprintf(stderr, "%s[!]%s Pass -w flag (ciphertext filename) in decipher mode!\n", RED, RESET);
+			exit(EXIT_FAILURE);
+		}
 	}
-	if (flags->d == 1 && flags->g != 1) {
-		fprintf(stderr, "%s[!]%s Pass -g flag (secret key filename) in decipher mode!\n", RED, RESET);
-		free(flags);
-		free(filenames);
-		exit(EXIT_FAILURE);
-	}
-	if (flags->c == 1 && flags->q != 1) {
-		fprintf(stderr, "%s[!]%s Pass -q flag (plaintext filename) in cipher mode!\n", RED, RESET);
-		free(flags);
-		free(filenames);
-		exit(EXIT_FAILURE);
-	}
-	if (flags->d == 1 && flags->w != 1) {
-		fprintf(stderr, "%s[!]%s Pass -w flag (ciphertext filename) in decipher mode!\n", RED, RESET);
-		free(flags);
-		free(filenames);
-		exit(EXIT_FAILURE);
-	}
-	// free(flags);
-	// free(filenames);
+#if DEBUG
+	printf("%s[DEBUG]%s Flags: c=>%d d=>%d k=>%d g=>%d q=>%d w=>%d\n", YELLOW, RESET, flags->c, flags->d, flags->k, flags->g, flags->q, flags->w);
+	printf("%s[DEBUG]%s Filenames: ciphertext=>%s plaintext=>%s key=>%s\n", YELLOW, RESET, filenames->ciphertext, filenames->plaintext, filenames->key);
+#endif
 }
 
 void print_help(void) {
