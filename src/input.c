@@ -78,7 +78,7 @@ void print_help(void) {
 
 // Flag validation logic is located here. We prioritize cipher mode
 void validate_args(Filenames* filenames, Flags* flags) {
-	printf("%s[+]%s Processing arguments...\n", BLUE, RESET);
+    printf("%s[+]%s Processing arguments...\n", BLUE, RESET);
 #if DEBUG_INPUT
     printf("%s[DEBUG]%s Flags: c=>%d d=>%d k=>%d g=>%d q=>%d w=>%d\n", YELLOW,
            RESET, flags->c, flags->d, flags->k, flags->g, flags->q, flags->w);
@@ -101,14 +101,14 @@ void validate_args(Filenames* filenames, Flags* flags) {
                     "%s[!]%s Pass -k flag (generate secret key) or -g flag "
                     "(secret key filename) in cipher mode!\n",
                     RED, RESET);
-            exit(EXIT_FAILURE);
+			return;
         }
         if (flags->q != 1) {
             fprintf(
                 stderr,
                 "%s[!]%s Pass -q flag (plaintext filename) in cipher mode!\n",
                 RED, RESET);
-            exit(EXIT_FAILURE);
+			return;
         }
         run_cipher_otp(filenames, flags);
     } else if (flags->d == 1) {
@@ -122,14 +122,14 @@ void validate_args(Filenames* filenames, Flags* flags) {
                     "%s[!]%s Pass -g flag (secret key filename) in decipher "
                     "mode!\n",
                     RED, RESET);
-            exit(EXIT_FAILURE);
+			return;
         }
         if (flags->w != 1) {
             fprintf(stderr,
                     "%s[!]%s Pass -w flag (ciphertext filename) in decipher "
                     "mode!\n",
                     RED, RESET);
-            exit(EXIT_FAILURE);
+			return;
         }
     }
 }

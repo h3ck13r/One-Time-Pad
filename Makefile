@@ -35,4 +35,4 @@ style:
 rebuild: clean all
 
 clean:
-	rm -rf $(BUILD_DIR) ./$(EXE)
+	rm -rf $(BUILD_DIR) ciphertext.txt private_key.txt ./$(EXE)
