@@ -1,6 +1,7 @@
 CC = gcc
-# CFLAGS = -Wall -Wextra -Werrors -std=c17 -g
-CFLAGS = -std=c17 -g
+CFLAGS = -Wall -Wextra -Werror -std=c17 -g
+# CFLAGS = -std=c17 -g
+LDFLAGS = -lcrypto
 
 SRC_DIR = src
 BUILD_DIR = build
@@ -13,7 +14,7 @@ EXE = otp
 all: $(EXE)
 
 $(EXE): $(OBJ)
-	$(CC) $^ -o $@
+	$(CC) $^ -o $@ $(LDFLAGS)
 
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -25,7 +26,7 @@ leaks: $(EXE)
 	valgrind \
 	--show-error-list=yes --leak-check=full \
 	--show-leak-kinds=all --track-origins=yes \
-	./$(EXE)
+	./$(EXE) $(ARGS)
 
 style:
 	clang-format -n $(SRC_DIR)/*.c $(SRC_DIR)/*.h
