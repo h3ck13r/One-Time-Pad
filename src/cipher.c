@@ -7,12 +7,12 @@
 Plaintext* init_plaintext_struct(char* plaintext_file) {
     char c;
     FILE* plain_ptr = NULL;
-	Plaintext* pl = NULL;
+    Plaintext* pl = NULL;
     size_t file_length = 0;
     plain_ptr = fopen(plaintext_file, "r");
     if (plain_ptr == NULL) {
         fprintf(stderr, "%s[!]%s Failed to open plaintext file!", RED, RESET);
-		return NULL;
+        return NULL;
     }
     // Get file length while we fit into a reasonable file buffer (8KB)
     while ((c = fgetc(plain_ptr)) != EOF && file_length < BUFSIZ) {
@@ -20,15 +20,15 @@ Plaintext* init_plaintext_struct(char* plaintext_file) {
     }
     rewind(plain_ptr);
 
-    // Use variable length array (VRA) and allocate memory for it
-    pl = (Plaintext*)malloc(sizeof(Plaintext) +
-                                       sizeof(char) * (file_length + 1));
+    // Use variable length array (VLA) and allocate memory for it
+    pl = (Plaintext*)calloc(sizeof(Plaintext),
+                            sizeof(char) * (file_length + 1));
     if (pl == NULL) {
         fprintf(stderr,
                 "%s[!]%s Memory allocation for plaintext struct failed!", RED,
                 RESET);
-		fclose(plain_ptr);
-		return NULL;
+        fclose(plain_ptr);
+        return NULL;
     }
     // Save file content and length into a struct
     while ((c = fgetc(plain_ptr)) != EOF && file_length < BUFSIZ) {
@@ -38,7 +38,7 @@ Plaintext* init_plaintext_struct(char* plaintext_file) {
     pl->plaintext[file_length] = '\0';
 
     fclose(plain_ptr);
-	return pl;
+    return pl;
 }
 
 /*
@@ -46,8 +46,10 @@ Plaintext* init_plaintext_struct(char* plaintext_file) {
    (ciphertext.txt). Base64 encode all binary data for easy transfer
 */
 int cipher_plaintext(Plaintext* pl, char* private_key) {
-    printf("%s[+]%s Ciphering plaintext...\n%s[+]%s Saving result to ciphertext.txt!\n",
-           BLUE, RESET, BLUE, RESET);
+    printf(
+        "%s[+]%s Ciphering plaintext...\n%s[+]%s Saving result to "
+        "ciphertext.txt!\n",
+        BLUE, RESET, BLUE, RESET);
     // Open ciphertext file for writing
     FILE* out_ptr = NULL;
     char ciphertext[pl->file_length + 1];
@@ -55,23 +57,21 @@ int cipher_plaintext(Plaintext* pl, char* private_key) {
     if (out_ptr == NULL) {
         fprintf(stderr, "%s[!]%s Failed to write result to ciphertext.txt!",
                 RED, RESET);
-		return -1;
+        return -1;
     }
     // XOR plaintext byte by byte with private key
     for (size_t i = 0; i < pl->file_length; i++) {
         ciphertext[i] = pl->plaintext[i] ^ private_key[i];
     }
     ciphertext[pl->file_length + 1] = '\0';
-#if DEBUG_CIPHER
-    printf("%s[DEBUG]%s Ciphertext string: %s\n", YELLOW, RESET, ciphertext);
-#endif
     // Base64 encode binary key data and write it to a file
-	if (openssl_base64_wrapper(out_ptr, ciphertext) == -1) {
-		fclose(out_ptr);
-		return -1;
-	}
-	fclose(out_ptr);
-	return 0;
+    if (openssl_base64_wrapper(out_ptr, ciphertext, pl->file_length) == -1) {
+        fclose(out_ptr);
+        return -1;
+    }
+
+    fclose(out_ptr);
+    return 0;
 }
 
 /*
@@ -88,14 +88,14 @@ char* generate_private_key(size_t file_length) {
     if (private_key == NULL) {
         fprintf(stderr, "%s[!]%s Memory allocation for private key failed!",
                 RED, RESET);
-		return NULL;
+        return NULL;
     }
     rand_ptr = fopen(URANDOM_FILE, "rb");
     if (rand_ptr == NULL) {
         fprintf(stderr, "%s[!]%s Failed to open %s file!", RED, RESET,
                 URANDOM_FILE);
         free(private_key);
-		return NULL;
+        return NULL;
     }
     // Read enough bytes to use as a private key
     while (bytes_read < file_length) {
@@ -108,38 +108,49 @@ char* generate_private_key(size_t file_length) {
 #if DEBUG_CIPHER
     printf("%s[DEBUG]%s Bytes read from %s: %zu\n", YELLOW, RESET, URANDOM_FILE,
            bytes_read);
-    printf("%s[DEBUG]%s Private key string: %s\n", YELLOW, RESET, private_key);
 #endif
     fclose(rand_ptr);
     return private_key;
 }
 
 /*
-	Basic wrapper around openssl's base64 BIO to
-	correctly handle any errors or NULLs
+        Basic wrapper around openssl's base64 BIO to
+        correctly handle any errors or NULLs
 */
-int openssl_base64_wrapper(FILE* ptr, char* text) {
-    BIO *bio = NULL, *b64 = NULL;
-	int status = -1;
+int openssl_base64_wrapper(FILE* ptr, char* text, size_t file_length) {
+    BIO *bio_file = NULL, *bio_stdout = NULL, *b64 = NULL, *b64_stdout = NULL;
+    int status = -1;
     b64 = BIO_new(BIO_f_base64());
-	if (b64 == NULL) goto cleanup;
-    bio = BIO_new_fp(ptr, BIO_NOCLOSE);
-	if (bio == NULL) goto cleanup;
-    BIO_push(b64, bio);
-    if (BIO_write(b64, text, strlen(text)) <= 0) goto cleanup;
+    if (b64 == NULL) goto cleanup;
+    bio_file = BIO_new_fp(ptr, BIO_NOCLOSE);
+    if (bio_file == NULL) goto cleanup;
+    BIO_push(b64, bio_file);
+    if (BIO_write(b64, text, file_length) <= 0) goto cleanup;
     if (BIO_flush(b64) <= 0) goto cleanup;
-	status = 0;
+#if DEBUG_CIPHER
+	printf("%s[DEBUG]%s ", YELLOW, RESET);
+	b64_stdout = BIO_new(BIO_f_base64());
+	if (b64_stdout == NULL) goto cleanup;
+	bio_stdout = BIO_new_fp(stdout, BIO_NOCLOSE);
+	if (bio_stdout == NULL) goto cleanup;
+	BIO_push(b64_stdout, bio_stdout);
+	if (BIO_write(b64_stdout, text, file_length) <= 0) goto cleanup;
+	if (BIO_flush(b64_stdout) <= 0) goto cleanup;
+#endif
+    status = 0;
 cleanup:
-	if (b64) BIO_free(b64);
-	if (bio) BIO_free(bio);
-	return status;
+    if (b64) BIO_free(b64);
+    if (bio_file) BIO_free(bio_file);
+	if (b64_stdout) BIO_free(b64_stdout);
+	if (bio_stdout) BIO_free(bio_stdout);
+    return status;
 }
 
 /*
         Write private key to a file (private_key.txt). Base64
         encode all binary data for easy transfer
 */
-int save_private_key(char* private_key) {
+int save_private_key(char* private_key, size_t file_length) {
     printf("%s[+]%s Saving private key to private_key.txt!\n", BLUE, RESET);
     FILE* key_ptr = NULL;
     key_ptr = fopen("private_key.txt", "w");
@@ -147,36 +158,36 @@ int save_private_key(char* private_key) {
         fprintf(stderr,
                 "%s[!]%s Failed to write private key to private_key.txt!", RED,
                 RESET);
-		return -1;
+        return -1;
     }
 
     // Base64 encode binary key data and write it to a file
-	if (openssl_base64_wrapper(key_ptr, private_key) == -1) {
-		fclose(key_ptr);
-		return -1;
-	}
-	fclose(key_ptr);
-	return 0;
+    if (openssl_base64_wrapper(key_ptr, private_key, file_length) == -1) {
+        fclose(key_ptr);
+        return -1;
+    }
+    fclose(key_ptr);
+    return 0;
 }
 
 // Run OTP in cipher mode.
 void run_cipher_otp(Filenames* filenames, Flags* flags) {
     char* private_key = NULL;
-	Plaintext* pl = NULL;
+    Plaintext* pl = NULL;
     pl = init_plaintext_struct(filenames->plaintext);
-	if (pl == NULL) return;
+    if (pl == NULL) return;
 #if DEBUG_CIPHER
     printf("%s[DEBUG]%s Plaintext file length: %zu\n", YELLOW, RESET,
            pl->file_length);
 #endif
     if (flags->k == 1) {
         private_key = generate_private_key(pl->file_length);
-		if (private_key == NULL) goto cleanup;
-		if (save_private_key(private_key) == - 1) goto cleanup;
-		if (cipher_plaintext(pl, private_key) == - 1) goto cleanup;
+        if (private_key == NULL) goto cleanup;
+        if (save_private_key(private_key, pl->file_length) == -1) goto cleanup;
+        if (cipher_plaintext(pl, private_key) == -1) goto cleanup;
     }
 cleanup:
-	if (private_key) free(private_key);
-	if (pl) free(pl);
-	return;
+    if (private_key) free(private_key);
+    if (pl) free(pl);
+    return;
 }

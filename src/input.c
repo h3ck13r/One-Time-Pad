@@ -66,14 +66,19 @@ void print_help(void) {
         "& "
         "Decipher modes)%s Provide a file with secret key to use for "
         "cipher/decipher.\nNote, that it is your responsibility to make it "
-        "random and valid for cipher/decipher operations.\n-q => %s(Cipher "
+        "random and valid for cipher operations.\n-q => %s(Cipher "
         "mode)%s Provide a file with plaintext to cipher via OTP. You SHOULD "
-        "use this option when running in cipher mode. You can either use -k "
-        "flag or provide your own secret key with -g option.\n-w => "
+        "use this option when running in cipher mode.\n-w => "
         "%s(Decipher mode)%s Provide a file with ciphertext to decipher via "
         "OTP. You SHOULD use this option when running in decipher mode.\n-h => "
-        "Help menu to see this message.\n",
-        BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE, RESET);
+        "Help menu to see this message.\n\n%sExamples%s:\n\n./otp -c -k -q "
+        "./txt/plain.txt => Run OTP in cipher mode, generate a random private "
+        "key for ciphering.\n./otp -c -g ./private_key.txt -q ./txt/plain.txt "
+        "=> Run OTP in cipher mode, use provided private key for "
+        "ciphering.\n./otp -d -g ./private_key.txt -w ./txt/cipher.txt => Run "
+        "OTP in decipher mode, use provided private key for deciphering.\n",
+        BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE,
+        RESET);
 }
 
 // Flag validation logic is located here. We prioritize cipher mode
@@ -101,14 +106,14 @@ void validate_args(Filenames* filenames, Flags* flags) {
                     "%s[!]%s Pass -k flag (generate secret key) or -g flag "
                     "(secret key filename) in cipher mode!\n",
                     RED, RESET);
-			return;
+            return;
         }
         if (flags->q != 1) {
             fprintf(
                 stderr,
                 "%s[!]%s Pass -q flag (plaintext filename) in cipher mode!\n",
                 RED, RESET);
-			return;
+            return;
         }
         run_cipher_otp(filenames, flags);
     } else if (flags->d == 1) {
@@ -122,14 +127,14 @@ void validate_args(Filenames* filenames, Flags* flags) {
                     "%s[!]%s Pass -g flag (secret key filename) in decipher "
                     "mode!\n",
                     RED, RESET);
-			return;
+            return;
         }
         if (flags->w != 1) {
             fprintf(stderr,
                     "%s[!]%s Pass -w flag (ciphertext filename) in decipher "
                     "mode!\n",
                     RED, RESET);
-			return;
+            return;
         }
     }
 }
