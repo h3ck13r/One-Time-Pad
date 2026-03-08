@@ -1,6 +1,6 @@
 #include "input.h"
-
 #include "cipher.h"
+#include "decipher.h"
 
 /*
         Parse arguments that are passed to a programm. Populate
@@ -55,10 +55,10 @@ void print_help(void) {
         "\n%sOTP (one time pad)%s is an encryption technique that cannot be "
         "cracked in cryptography.\nYou run it in either cipher or decipher "
         "mode and provide appropriate options/flags.\n\n-c => Run one time pad "
-        "in cipher mode. Program writes result into \"ciphertext.txt\" "
+        "in cipher mode. Program writes result into \"cipher.txt\" "
         "file.\n-d => Run one "
         "time pad in decipher mode. Program writes result into "
-        "\"plaintext.txt\" file.\n-k => "
+        "\"plain.txt\" file.\n-k => "
         "%s(Cipher mode)%s Generate a secret key. It is recommended to always "
         "use this option since it uses CSPRNG (a cryptographically secure "
         "pseudorandom number generator). After generating the key, the "
@@ -75,7 +75,7 @@ void print_help(void) {
         "./txt/plain.txt => Run OTP in cipher mode, generate a random private "
         "key for ciphering.\n./otp -c -g ./private_key.txt -q ./txt/plain.txt "
         "=> Run OTP in cipher mode, use provided private key for "
-        "ciphering.\n./otp -d -g ./private_key.txt -w ./txt/cipher.txt => Run "
+        "ciphering.\n./otp -d -g ./private_key.txt -w ./cipher.txt => Run "
         "OTP in decipher mode, use provided private key for deciphering.\n",
         BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE, RESET, BLUE,
         RESET);
@@ -136,5 +136,6 @@ void validate_args(Filenames* filenames, Flags* flags) {
                     RED, RESET);
             return;
         }
+		run_decipher_otp(filenames, flags);
     }
 }
