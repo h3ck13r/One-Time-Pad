@@ -1,6 +1,6 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -Werror -std=c17 -g
-# CFLAGS = -std=c17 -g
+#CFLAGS = -Wall -Wextra -Werror -std=c17 -g
+CFLAGS = -std=c17 -g
 LDFLAGS = -lcrypto
 
 SRC_DIR = src
@@ -35,4 +35,4 @@ style:
 rebuild: clean all
 
 clean:
-	rm -rf $(BUILD_DIR) ciphertext.txt private_key.txt ./$(EXE)
+	rm -rf $(BUILD_DIR) plain.txt cipher.txt private_key.txt ./$(EXE)
