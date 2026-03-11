@@ -1,4 +1,5 @@
 #include "input.h"
+
 #include "cipher.h"
 #include "decipher.h"
 
@@ -46,12 +47,12 @@ void parse_args(int argc, char* argv[]) {
 }
 
 void print_help(void) {
-    fprintf(stderr,
+    fprintf(stdout,
             "Usage: %s [-c] [-d] [-k] [-g filename] [-q filename] [-w "
             "filename][-h]\n",
             "otp");
     fprintf(
-        stderr,
+        stdout,
         "\n%sOTP (one time pad)%s is an encryption technique that cannot be "
         "cracked in cryptography.\nYou run it in either cipher or decipher "
         "mode and provide appropriate options/flags.\n\n-c => Run one time pad "
@@ -66,7 +67,8 @@ void print_help(void) {
         "& "
         "Decipher modes)%s Provide a file with secret key to use for "
         "cipher/decipher.\nNote, that it is your responsibility to make it "
-        "random and valid for cipher operations.\n-q => %s(Cipher "
+        "random and valid for cipher operations. The program expects key to be "
+        "base64 encoded.\n-q => %s(Cipher "
         "mode)%s Provide a file with plaintext to cipher via OTP. You SHOULD "
         "use this option when running in cipher mode.\n-w => "
         "%s(Decipher mode)%s Provide a file with ciphertext to decipher via "
@@ -136,6 +138,6 @@ void validate_args(Filenames* filenames, Flags* flags) {
                     RED, RESET);
             return;
         }
-		run_decipher_otp(filenames, flags);
+        run_decipher_otp(filenames);
     }
 }
