@@ -3,10 +3,9 @@
 
 ## Description
 
-[One Time Pad](https://en.wikipedia.org/wiki/One-time_pad) writte in C. **The one-time pad (OTP)** is an encryption technique that cannot be cracked in cryptography. When following a specific set of requirements (see wiki), OTP is the only known encryption system that is mathematically proven to be unbreakable under the principles of information theory.
+[One Time Pad](https://en.wikipedia.org/wiki/One-time_pad) written in C. **The one-time pad (OTP)** is an encryption technique that cannot be cracked in cryptography. When following a specific set of requirements (see wiki), OTP is the only known encryption system that is mathematically proven to be unbreakable under the principles of information theory.
 
-This version is using **the exclusive or (XOR)** operation to combine the plaintext and the key elements, and is especially attractive since it usually s a native machine instruction and is therefore very fast.
-
+This version is using **the exclusive or (XOR)** operation to combine the plaintext and the key elements instead of modular arithmetic.
 ## Features
 
   [X] - Supports **cipher mode** to encrypt any character (letters, numbers, special characters).<br>

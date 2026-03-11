@@ -1,5 +1,7 @@
 #include "cipher.h"
 
+#include "decipher.h"
+
 /*
         Function to initialize plaintext struct. It holds number
         of characters inside plaintext file and also its content
@@ -21,8 +23,8 @@ Plaintext* init_plaintext_struct(char* plaintext_file) {
     rewind(plain_ptr);
 
     // Use flexible array member (FAM) and allocate memory for struct
-    pl = (Plaintext*)calloc(1, sizeof(Plaintext) +
-                            sizeof(char) * (file_length + 1));
+    pl = (Plaintext*)calloc(
+        1, sizeof(Plaintext) + sizeof(char) * (file_length + 1));
     if (pl == NULL) {
         fprintf(stderr,
                 "%s[!]%s Memory allocation for plaintext struct failed!\n", RED,
@@ -51,13 +53,13 @@ int cipher_plaintext(Plaintext* pl, char* private_key) {
         "cipher.txt!\n",
         BLUE, RESET, BLUE, RESET);
     FILE* out_ptr = NULL;
-	// Hold binary ciphertext string
+    // Hold binary ciphertext string
     char ciphertext[pl->file_length + 1];
     // Open ciphertext file for writing
     out_ptr = fopen("cipher.txt", "w");
     if (out_ptr == NULL) {
-        fprintf(stderr, "%s[!]%s Failed to write result to cipher.txt!\n",
-                RED, RESET);
+        fprintf(stderr, "%s[!]%s Failed to write result to cipher.txt!\n", RED,
+                RESET);
         return -1;
     }
     // XOR plaintext byte by byte with private key
@@ -73,6 +75,44 @@ int cipher_plaintext(Plaintext* pl, char* private_key) {
 
     fclose(out_ptr);
     return 0;
+}
+
+/*
+        Basic encoding wrapper around openssl's base64 BIO to
+        correctly handle any errors or NULLs. Write output to file
+*/
+int openssl_base64e_wrapper(FILE* ptr, char* text, size_t file_length) {
+    BIO *bio_file = NULL, *bio_stdout = NULL, *b64 = NULL, *b64_stdout = NULL;
+    int status = -1;
+    b64 = BIO_new(BIO_f_base64());
+    if (b64 == NULL) goto cleanup;
+    BIO_set_flags(b64, BIO_FLAGS_BASE64_NO_NL);
+    bio_file = BIO_new_fp(ptr, BIO_NOCLOSE);
+    if (bio_file == NULL) goto cleanup;
+    BIO_push(b64, bio_file);
+    // Write data (text) through b64 to encode into bio_file
+    if (BIO_write(b64, text, file_length) <= 0) goto cleanup;
+    if (BIO_flush(b64) <= 0) goto cleanup;
+#if DEBUG_CIPHER
+    printf("%s[DEBUG]%s ", YELLOW, RESET);
+    b64_stdout = BIO_new(BIO_f_base64());
+    BIO_set_flags(b64_stdout, BIO_FLAGS_BASE64_NO_NL);
+    if (b64_stdout == NULL) goto cleanup;
+    bio_stdout = BIO_new_fp(stdout, BIO_NOCLOSE);
+    if (bio_stdout == NULL) goto cleanup;
+    BIO_push(b64_stdout, bio_stdout);
+    // Write data (text) through b64 to encode into bio_stdout
+    if (BIO_write(b64_stdout, text, file_length) <= 0) goto cleanup;
+    if (BIO_flush(b64_stdout) <= 0) goto cleanup;
+    printf("\n");
+#endif
+    status = 0;
+cleanup:
+    if (b64) BIO_free(b64);
+    if (bio_file) BIO_free(bio_file);
+    if (b64_stdout) BIO_free(b64_stdout);
+    if (bio_stdout) BIO_free(bio_stdout);
+    return status;
 }
 
 /*
@@ -114,40 +154,18 @@ char* generate_private_key(size_t file_length) {
     return private_key;
 }
 
-/*
-        Basic encoding wrapper around openssl's base64 BIO to
-        correctly handle any errors or NULLs. Write output to file
+/* Get size of base64 based on binary. Examples:
+        light w 7 -> bGlnaHQgdw== 12 = (7 + 2) / 3 * 4
+        light wo 8 -> bGlnaHQgd28= 12 = (8 + 1) / 3 * 4
+        light wor 9 -> bGlnaHQgd29y 12 = 9 / 3 * 4
 */
-int openssl_base64e_wrapper(FILE* ptr, char* text, size_t file_length) {
-    BIO *bio_file = NULL, *bio_stdout = NULL, *b64 = NULL, *b64_stdout = NULL;
-    int status = -1;
-    b64 = BIO_new(BIO_f_base64());
-    if (b64 == NULL) goto cleanup;
-	BIO_set_flags(b64, BIO_FLAGS_BASE64_NO_NL);
-    bio_file = BIO_new_fp(ptr, BIO_NOCLOSE);
-    if (bio_file == NULL) goto cleanup;
-    BIO_push(b64, bio_file);
-	// Write data (text) through b64 to encode into bio_file
-    if (BIO_write(b64, text, file_length) <= 0) goto cleanup;
-    if (BIO_flush(b64) <= 0) goto cleanup;
-#if DEBUG_CIPHER
-	printf("%s[DEBUG]%s ", YELLOW, RESET);
-	b64_stdout = BIO_new(BIO_f_base64());
-	if (b64_stdout == NULL) goto cleanup;
-	bio_stdout = BIO_new_fp(stdout, BIO_NOCLOSE);
-	if (bio_stdout == NULL) goto cleanup;
-	BIO_push(b64_stdout, bio_stdout);
-	// Write data (text) through b64 to encode into bio_stdout
-	if (BIO_write(b64_stdout, text, file_length) <= 0) goto cleanup;
-	if (BIO_flush(b64_stdout) <= 0) goto cleanup;
-#endif
-    status = 0;
-cleanup:
-    if (b64) BIO_free(b64);
-    if (bio_file) BIO_free(bio_file);
-	if (b64_stdout) BIO_free(b64_stdout);
-	if (bio_stdout) BIO_free(bio_stdout);
-    return status;
+// size_t get_real_size(char* b64, size_t b64_len) {
+size_t get_b64_size_from_binary(size_t binary_len) {
+    size_t pad = binary_len % 3;
+    if (pad == 1) pad += 2;
+    if (pad == 2) pad += 1;
+    size_t size = (binary_len + pad) / 3 * 4;
+    return size;
 }
 
 /*
@@ -160,8 +178,8 @@ int save_private_key(char* private_key, size_t file_length) {
     key_ptr = fopen("private_key.txt", "w");
     if (key_ptr == NULL) {
         fprintf(stderr,
-                "%s[!]%s Failed to write private key to private_key.txt!\n", RED,
-                RESET);
+                "%s[!]%s Failed to write private key to private_key.txt!\n",
+                RED, RESET);
         return -1;
     }
 
@@ -188,8 +206,12 @@ void run_cipher_otp(Filenames* filenames, Flags* flags) {
         private_key = generate_private_key(pl->file_length);
         if (private_key == NULL) goto cleanup;
         if (save_private_key(private_key, pl->file_length) == -1) goto cleanup;
-        if (cipher_plaintext(pl, private_key) == -1) goto cleanup;
+    } else if (flags->g == 1) {
+        size_t real_size = get_b64_size_from_binary(pl->file_length);
+        private_key = get_private_key(filenames->key, real_size);
+        if (private_key == NULL) goto cleanup;
     }
+    if (cipher_plaintext(pl, private_key) == -1) goto cleanup;
 cleanup:
     if (private_key) free(private_key);
     if (pl) free(pl);
